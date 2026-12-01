@@ -1,6 +1,6 @@
 "use client";
-// Top bar with the work-queue tabs. BR-02: a Reviewer sees Upload Checks, Review, Extraction (since 24 Nov 2026),
-// Results and Dashboard only. The API checks the role again on every request, so hiding a tab is not the
+// Top bar with the work-queue tabs. BR-02: a Reviewer sees Upload Checks, Review, Results and Dashboard only
+// (Extraction was shown to Reviewers 24 Nov - 1 Dec 2026; Results now has the check image instead). The API checks the role again on every request, so hiding a tab is not the
 // only protection.
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -14,7 +14,7 @@ const TABS:{ href: string; label: string; roles: Role[] }[] = [
   { href: "/review", label: "Review", roles: ["Reviewer", "Administrator"] },
   { href: "/ocr", label: "OCR", roles: ["Administrator"] },
   { href: "/classification", label: "Classification", roles: ["Administrator"] },
-  { href: "/extraction", label: "Extraction", roles: ["Reviewer", "Administrator"] },
+  { href: "/extraction", label: "Extraction", roles: ["Administrator"] },
   { href: "/results", label: "Results", roles: ["Reviewer", "Administrator"] },
   { href: "/dashboard", label: "Dashboard", roles: ["Reviewer", "Administrator"] },
   { href: "/settings", label: "Settings", roles: ["Administrator"] },   // System Admin + Developer Portal
@@ -63,7 +63,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           <button className="btn sm" onClick={signOut}>Sign out</button>
         </div>
       </div></header>
-      <main>{children}</main>
+      {/* 01 Dec 2026: Results uses the full screen width (many columns) */}
+      <main className={tab?.href === "/results" ? "wide" : undefined}>{children}</main>
     </div>
   );
 }

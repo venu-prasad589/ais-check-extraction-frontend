@@ -109,6 +109,25 @@ table.data .r{text-align:right}
 table.data td.num{white-space:nowrap}
 table.res td{white-space:nowrap}
 table.res td.addr{white-space:normal;min-width:220px}
+/* 01 Dec 2026: check image in each Results row; click for a larger view */
+table.res td.thumb{padding-top:6px;padding-bottom:6px}
+.chk-thumb{display:block;width:132px;height:58px;object-fit:contain;background:var(--sunk);border:1px solid var(--line);border-radius:4px;padding:0;cursor:zoom-in}
+.chk-thumb img{width:100%;height:100%;object-fit:contain;display:block}
+.chk-big{width:100%;height:auto;display:block;border:1px solid var(--line);border-radius:6px;background:var(--sunk)}
+.chk-vals{display:grid;grid-template-columns:max-content 1fr;gap:4px 16px;font-size:13.5px}
+.chk-vals dt{color:var(--muted)}
+/* 01 Dec 2026: Results across the full screen width; a filter under each column heading */
+main.wide{max-width:none;padding-left:max(24px,env(safe-area-inset-left,0px));padding-right:max(24px,env(safe-area-inset-right,0px))}
+table.data tr.filter-row th{background:var(--surface);padding:6px 8px;text-transform:none;letter-spacing:0;font-weight:400}
+.col-filter{padding:5px 8px;font-size:13px;min-width:90px;border-radius:6px}
+.col-filter.multi{display:flex;justify-content:space-between;align-items:center;gap:6px;text-align:left;color:var(--fg);cursor:pointer;white-space:nowrap}
+.col-filter.multi span:first-child{overflow:hidden;text-overflow:ellipsis;max-width:130px}
+.col-filter.multi.on,.col-filter:not(.multi):not(:placeholder-shown){border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.amt-filter{display:flex;gap:4px}.amt-filter .col-filter{min-width:64px;width:76px}
+.multi-pop{position:fixed;z-index:60;width:260px;max-height:320px;overflow:auto;background:var(--surface);border:1px solid var(--line);border-radius:8px;box-shadow:var(--shadow);padding:8px}
+.multi-acts{display:flex;gap:6px;margin-bottom:6px}
+.multi-opt{display:flex;gap:8px;align-items:center;padding:5px 4px;border-radius:4px;font-size:13px;cursor:pointer;font-family:var(--mono)}
+.multi-opt:hover{background:var(--sunk)}
 .empty{padding:44px 16px;text-align:center;color:var(--muted)}
 .foot{font-size:12.5px;color:var(--faint);text-align:right;margin-top:10px}
 /* Settings: section tabs (Users · System settings · Developer Portal) and the heading row inside a section */
