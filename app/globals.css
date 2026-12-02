@@ -110,9 +110,6 @@ table.data td.num{white-space:nowrap}
 table.res td{white-space:nowrap}
 table.res td.addr{white-space:normal;min-width:220px}
 /* 01 Dec 2026: check image in each Results row; click for a larger view */
-table.res td.thumb{padding-top:6px;padding-bottom:6px}
-.chk-thumb{display:block;width:132px;height:58px;object-fit:contain;background:var(--sunk);border:1px solid var(--line);border-radius:4px;padding:0;cursor:zoom-in}
-.chk-thumb img{width:100%;height:100%;object-fit:contain;display:block}
 .chk-big{width:100%;height:auto;display:block;border:1px solid var(--line);border-radius:6px;background:var(--sunk)}
 .chk-vals{display:grid;grid-template-columns:max-content 1fr;gap:4px 16px;font-size:13.5px}
 .chk-vals dt{color:var(--muted)}
@@ -128,6 +125,14 @@ table.data tr.filter-row th{background:var(--surface);padding:6px 8px;text-trans
 .multi-acts{display:flex;gap:6px;margin-bottom:6px}
 .multi-opt{display:flex;gap:8px;align-items:center;padding:5px 4px;border-radius:4px;font-size:13px;cursor:pointer;font-family:var(--mono)}
 .multi-opt:hover{background:var(--sunk)}
+/* 02 Dec 2026: filter icon in a column header (Batch Number), search box in its list, View check link */
+.th-filter{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.th-icon{display:inline-flex;align-items:center;gap:3px;border:1px solid transparent;background:none;color:var(--muted);padding:3px 4px;border-radius:4px;cursor:pointer;line-height:1}
+.th-icon:hover{background:var(--sunk);color:var(--accent)}
+.th-icon.on{color:var(--accent);background:var(--accent-soft);border-color:var(--accent-line)}
+.th-icon b{font-size:11px}
+.multi-find{width:100%;margin-bottom:6px}
+.nowrap{white-space:nowrap}
 .empty{padding:44px 16px;text-align:center;color:var(--muted)}
 .foot{font-size:12.5px;color:var(--faint);text-align:right;margin-top:10px}
 /* Settings: section tabs (Users · System settings · Developer Portal) and the heading row inside a section */

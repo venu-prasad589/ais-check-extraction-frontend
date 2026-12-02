@@ -5,6 +5,8 @@
 // (also in the Excel export) - Reviewers compare the check with the extracted data here, not in Extraction.
 // 01 Dec 2026: a filter on every column; Export writes exactly the rows shown (e.g. one batch of the day).
 // The filters live only in this page: leaving the Results tab clears them. The date range is kept for the session.
+// 02 Dec 2026: the check image column became a "View check" link; Batch Number is filtered from a filter icon in its
+// header (searchable list, one or more batches); Page has no filter.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, download, errMsg } from "@/lib/api";
 import { fmtCheckDate, fmtD, fmtDT, rLabel, usd, short, todayRange, type Range } from "@/lib/format";
@@ -23,46 +25,40 @@ const PILL: Record<string, [string, string]> = {
 const statusText = (e: ExtView) => (PILL[e.status] || ["", e.status_label])[1];
 
 // ---- column filters --------------------------------------------------------------------------------------
-type ListKey = "batch" | "page" | "status" | "by";
-type TextKey = "file" | "payor" | "pay_to" | "check_no" | "check_date" | "processed";
-interface Filters { lists: Record<ListKey, string[]>; text: Record<TextKey, string>; min: string; max: string }
-const NO_FILTERS: Filters = {
-  lists: { batch: [], page: [], status: [], by: [] },
-  text: { file: "", payor: "", pay_to: "", check_no: "", check_date: "", processed: "" },
-  min: "", max: "",
-};
+// 02 Dec 2026: every column (except Check and Page) is filtered from a filter icon in its header: a searchable
+// list of the values shown, one or more can be ticked.
+type ListKey = "batch" | "file" | "payor" | "pay_to" | "check_no" | "check_date" | "amount" | "status" | "by" | "processed";
+interface Filters { lists: Record<ListKey, string[]> }
+const BLANK = "(blank)";
 const LIST_VALUE: Record<ListKey, (e: ExtView) => string> = {
-  batch: (e) => e.batch, page: (e) => String(e.page), status: statusText, by: (e) => e.reviewed_by || "(none)",
+  batch: (e) => e.batch, file: (e) => e.file, payor: (e) => e.values.payor || BLANK, pay_to: (e) => e.values.pay_to || BLANK,
+  check_no: (e) => e.values.check_no || BLANK, check_date: (e) => fmtCheckDate(e.values.check_date) || BLANK,
+  amount: (e) => (e.values.amount ? usd(e.values.amount) : BLANK), status: statusText, by: (e) => e.reviewed_by || "(none)",
+  processed: (e) => fmtDT(e.processed_at),
 };
-const TEXT_VALUE: Record<TextKey, (e: ExtView) => string> = {
-  file: (e) => e.file, payor: (e) => e.values.payor || "", pay_to: (e) => e.values.pay_to || "",
-  check_no: (e) => e.values.check_no || "", check_date: (e) => fmtCheckDate(e.values.check_date), processed: (e) => fmtDT(e.processed_at),
+const LIST_LABEL: Record<ListKey, string> = {
+  batch: "Batch Number", file: "File Name", payor: "Payor Name", pay_to: "Pay To", check_no: "Check Number",
+  check_date: "Check Date", amount: "Check Amount", status: "Status", by: "Reviewed By", processed: "Processed At",
 };
-const LIST_LABEL: Record<ListKey, string> = { batch: "Batch Number", page: "Page", status: "Status", by: "Reviewed By" };
-const TEXT_LABEL: Record<TextKey, string> = {
-  file: "File Name", payor: "Payor Name", pay_to: "Pay To", check_no: "Check Number", check_date: "Check Date", processed: "Processed At",
+const KEYS = Object.keys(LIST_LABEL) as ListKey[];
+const NO_FILTERS: Filters = { lists: Object.fromEntries(KEYS.map((k) => [k, []])) as unknown as Record<ListKey, string[]> };
+// The list order: amounts by value, dates by date, the rest A-Z.
+const num = (v: string) => Number(v.replace(/[^0-9.-]/g, "")) || 0;
+const when = (v: string) => Date.parse(v) || 0;
+const SORT: Partial<Record<ListKey, (a: string, b: string) => number>> = {
+  amount: (a, b) => num(a) - num(b), check_date: (a, b) => when(a) - when(b), processed: (a, b) => when(b) - when(a),
 };
 
 function matches(e: ExtView, fl: Filters) {
-  for (const k of Object.keys(fl.lists) as ListKey[])
+  for (const k of KEYS)
     if (fl.lists[k].length && !fl.lists[k].includes(LIST_VALUE[k](e))) return false;
-  for (const k of Object.keys(fl.text) as TextKey[]) {
-    const t = fl.text[k].trim().toLowerCase();
-    if (t && !TEXT_VALUE[k](e).toLowerCase().includes(t)) return false;
-  }
-  const a = Number(e.values.amount);
-  if (fl.min.trim() !== "" && !(a >= Number(fl.min))) return false;
-  if (fl.max.trim() !== "" && !(a <= Number(fl.max))) return false;
   return true;
 }
 
 /** The filters in words, for the export popup and the audit log. */
 function describe(fl: Filters, status: S, q: string) {
   const parts: string[] = [];
-  for (const k of Object.keys(fl.lists) as ListKey[]) if (fl.lists[k].length) parts.push(`${LIST_LABEL[k]}: ${fl.lists[k].join(", ")}`);
-  for (const k of Object.keys(fl.text) as TextKey[]) if (fl.text[k].trim()) parts.push(`${TEXT_LABEL[k]} contains “${fl.text[k].trim()}”`);
-  if (fl.min.trim()) parts.push(`Check Amount ≥ ${usd(fl.min)}`);
-  if (fl.max.trim()) parts.push(`Check Amount ≤ ${usd(fl.max)}`);
+  for (const k of KEYS) if (fl.lists[k].length) parts.push(`${LIST_LABEL[k]}: ${fl.lists[k].join(", ")}`);
   if (status !== "all") parts.push(`Status button: ${PILL[status][1]}`);
   if (q.trim()) parts.push(`Search: “${q.trim()}”`);
   return parts;
@@ -101,23 +97,18 @@ export default function ResultsPage() {
   const rows = useMemo(() => loaded.filter((e) => matches(e, fl)), [loaded, fl]);
   const options = useMemo(() => {
     const o = {} as Record<ListKey, string[]>;
-    for (const k of Object.keys(LIST_VALUE) as ListKey[]) {
-      const vals = [...new Set(loaded.map(LIST_VALUE[k]))];
-      o[k] = k === "page" ? vals.sort((a, b) => +a - +b) : vals.sort();
-    }
+    for (const k of KEYS) o[k] = [...new Set(loaded.map(LIST_VALUE[k]))].sort(SORT[k] || ((a, b) => a.localeCompare(b)));
     return o;
   }, [loaded]);
   const colActive = JSON.stringify(fl) !== JSON.stringify(NO_FILTERS);
   const anyFilter = colActive || f !== "all" || !!q.trim();
   const all = data?.counts.all ?? 0;
   const setList = (k: ListKey, v: string[]) => setFl((x) => ({ ...x, lists: { ...x.lists, [k]: v } }));
-  const setText = (k: TextKey, v: string) => setFl((x) => ({ ...x, text: { ...x.text, [k]: v } }));
   const clearAll = () => { setFl(NO_FILTERS); setF("all"); setQ(""); };
-  const txt = (k: TextKey) => (
-    <input className="input col-filter" value={fl.text[k]} onChange={(e) => setText(k, e.target.value)}
-      placeholder="Filter…" aria-label={`Filter ${TEXT_LABEL[k]}`} />
+  const head = (label: string, k?: ListKey, cls?: string) => (
+    <th className={cls}>{k ? <span className="th-filter">{label}
+      <MultiFilter label={label} options={options[k]} value={fl.lists[k]} onChange={(v) => setList(k, v)} /></span> : label}</th>
   );
-  const lst = (k: ListKey) => <MultiFilter label={LIST_LABEL[k]} options={options[k]} value={fl.lists[k]} onChange={(v) => setList(k, v)} />;
 
   return (<>
     <div className="page-head">
@@ -134,16 +125,9 @@ export default function ResultsPage() {
       <input className="input" style={{ maxWidth: 280 }} placeholder="Search payor, check #, file or batch" aria-label="Search results" value={q} onChange={(e) => setQ(e.target.value)} />
     </div>
     <div className="table-wrap"><table className="data res"><thead><tr>
-      <th>Check</th><th>Batch Number</th><th>File Name</th><th className="r">Page</th><th>Payor Name</th><th>Pay To</th><th>Check Number</th>
-      <th>Check Date</th><th className="r">Check Amount</th><th>Status</th><th>Reviewed By</th><th>Processed At</th>
-    </tr><tr className="filter-row">
-      <th /><th>{lst("batch")}</th><th>{txt("file")}</th><th>{lst("page")}</th><th>{txt("payor")}</th><th>{txt("pay_to")}</th>
-      <th>{txt("check_no")}</th><th>{txt("check_date")}</th>
-      <th><div className="amt-filter">
-        <input className="input col-filter" inputMode="decimal" placeholder="Min" aria-label="Lowest check amount" value={fl.min} onChange={(e) => setFl((x) => ({ ...x, min: e.target.value }))} />
-        <input className="input col-filter" inputMode="decimal" placeholder="Max" aria-label="Highest check amount" value={fl.max} onChange={(e) => setFl((x) => ({ ...x, max: e.target.value }))} />
-      </div></th>
-      <th>{lst("status")}</th><th>{lst("by")}</th><th>{txt("processed")}</th>
+      {head("Check")}{head("Batch Number", "batch")}{head("File Name", "file")}{head("Page", undefined, "r")}
+      {head("Payor Name", "payor")}{head("Pay To", "pay_to")}{head("Check Number", "check_no")}{head("Check Date", "check_date")}
+      {head("Check Amount", "amount", "r")}{head("Status", "status")}{head("Reviewed By", "by")}{head("Processed At", "processed")}
     </tr></thead><tbody>
       {rows.map((e) => {
         const pend = e.status === "pending";
@@ -151,12 +135,9 @@ export default function ResultsPage() {
         const st = PILL[e.status] || ["", e.status_label];
         return (
           <tr key={e.ext_id} onClick={pend ? () => setRev(e.ext_id) : undefined} style={pend ? { cursor: "pointer" } : undefined} title={pend ? "Open review" : undefined}>
-            <td className="thumb">
-              <button className="chk-thumb" title="View the check" aria-label={`View check, ${e.file} page ${e.page}`}
-                onClick={(ev) => { ev.stopPropagation(); setImg(e); }}>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={`/api/pages/${e.id}/image?w=264&crop=true`} alt="" loading="lazy" />
-              </button>
+            <td>
+              <a className="link nowrap" href={`/api/pages/${e.id}/image?crop=true`} aria-label={`View check, ${e.file} page ${e.page}`}
+                onClick={(ev) => { ev.preventDefault(); ev.stopPropagation(); setImg(e); }}>View check</a>
             </td>
             <td className="batch-id">{e.batch}</td>
             <td className="mono" title={e.file}>{short(e.file)}</td><td className="r num">{e.page}</td>
@@ -174,7 +155,7 @@ export default function ResultsPage() {
         {!all ? `No checks were processed on ${rLabel(r)}.` : "No checks match these filters."}</td></tr>}
       {!data && <tr><td colSpan={12} className="empty">Loading…</td></tr>}
     </tbody></table></div>
-    <div className="foot">{rows.length} of {all} check(s) shown · click a check image to enlarge it · pending rows open the review screen when clicked</div>
+    <div className="foot">{rows.length} of {all} check(s) shown · click View check to see the check · pending rows open the review screen when clicked</div>
     {rev != null && <ReviewDialog start={{ type: "ext", id: rev }} onClose={() => { setRev(null); load(); }} />}
     {img && <CheckModal e={img} onClose={() => setImg(null)} />}
     {exp && <ExportModal range={r} rows={rows} filtered={anyFilter} desc={describe(fl, f, q)}
@@ -182,10 +163,14 @@ export default function ResultsPage() {
   </>);
 }
 
-/** Tick-box filter (Batch Number, Page, Status, Reviewed By). The list opens over the table (fixed position,
- *  so the table's scroll box does not cut it off) and closes on a click outside, Esc or scrolling. */
-function MultiFilter({ label, options, value, onChange }: { label: string; options: string[]; value: string[]; onChange: (v: string[]) => void }) {
+/** Column filter: a filter icon in the header opens a searchable tick-box list of the column's values. The list
+ *  opens over the table (fixed position, so the table's scroll box does not cut it off) and closes on a click
+ *  outside, Esc or scrolling. */
+function MultiFilter({ label, options, value, onChange }: {
+  label: string; options: string[]; value: string[]; onChange: (v: string[]) => void;
+}) {
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
+  const [find, setFind] = useState("");
   const btn = useRef<HTMLButtonElement>(null);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -207,22 +192,28 @@ function MultiFilter({ label, options, value, onChange }: { label: string; optio
   }, [pos]);
   const open = () => {
     if (pos) return setPos(null);
+    setFind("");
     const b = btn.current!.getBoundingClientRect();
     setPos({ top: b.bottom + 4, left: Math.max(8, Math.min(b.left, window.innerWidth - 268)) });
   };
   const toggle = (o: string) => onChange(value.includes(o) ? value.filter((x) => x !== o) : [...value, o]);
+  const shown = options.filter((o) => o.toLowerCase().includes(find.trim().toLowerCase()));
   return (<>
-    <button ref={btn} className={`input col-filter multi ${value.length ? "on" : ""}`} onClick={open} aria-haspopup="listbox"
-      aria-expanded={!!pos} aria-label={`Filter ${label}`}>
-      <span>{!value.length ? "All" : value.length === 1 ? value[0] : `${value.length} selected`}</span><span aria-hidden="true">▾</span>
+    <button ref={btn} type="button" className={`th-icon ${value.length ? "on" : ""}`} onClick={open} aria-haspopup="listbox"
+      aria-expanded={!!pos} aria-label={`Filter ${label}`} title={value.length ? `${label}: ${value.join(", ")}` : `Filter ${label}`}>
+      <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18l-7 8.5V19l-4 2v-8.5z" fill="currentColor" /></svg>
+      {!!value.length && <b className="num">{value.length}</b>}
     </button>
     {pos && <div ref={box} className="multi-pop" style={{ top: pos.top, left: pos.left }} role="listbox" aria-multiselectable="true" aria-label={label}>
+      <input className="input col-filter multi-find" autoFocus value={find} onChange={(ev) => setFind(ev.target.value)}
+        placeholder={`Search ${label.toLowerCase()}…`} aria-label={`Search ${label}`} />
       <div className="multi-acts">
-        <button className="btn sm" onClick={() => onChange(options)} disabled={!options.length}>Select all</button>
+        <button className="btn sm" onClick={() => onChange([...new Set([...value, ...shown])])} disabled={!shown.length}>Select all</button>
         <button className="btn sm" onClick={() => onChange([])} disabled={!value.length}>Clear</button>
       </div>
       {!options.length && <div className="faint" style={{ padding: "6px 4px" }}>No values for these dates</div>}
-      {options.map((o) => (
+      {!!options.length && !shown.length && <div className="faint" style={{ padding: "6px 4px" }}>No match for “{find.trim()}”</div>}
+      {shown.map((o) => (
         <label key={o} className="multi-opt"><input type="checkbox" checked={value.includes(o)} onChange={() => toggle(o)} /><span>{o}</span></label>
       ))}
       {value.filter((v) => !options.includes(v)).map((o) => (     // picked earlier, not in these dates
