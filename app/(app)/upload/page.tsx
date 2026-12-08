@@ -1,17 +1,21 @@
 "use client";
 // Upload Checks (home): drag in one or many PDFs as a batch; each file shows Split > OCR > Classify > Extract.
 // Everyone sees the batch history below; Administrators also see files in Error with Retry (was the separate Batches tab).
+// 07 Dec 2026 (Option A): no page title; one upload card (drop box + current batch). At most MAX_FILES files in one
+// upload (checked here; the API has no count limit). The current batch's file list opens with Show files.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, errMsg } from "@/lib/api";
 import { mb, short } from "@/lib/format";
 import type { BatchView, FileRow } from "@/lib/types";
 import { useApp } from "@/components/providers";
 import { BatchHistory } from "@/components/batches";
+import { Toolbar } from "@/components/ui";
 
 const KEY = "ais-current-batch";
 const ORDER = ["split", "ocr", "classify", "extract"] as const;
 const LBL = { split: "Split", ocr: "OCR", classify: "Classify", extract: "Extract" };
-const RUNNING = ["queued", "split", "ocr", "classify", "extract"];
+const RUNNING = ["queued", "split", "ocr", "classify", "classified", "extract"];
+const MAX_FILES = 50;   // 07 Dec 2026: files in one upload
 
 export default function UploadPage() {
   const { me, toast, refreshCount } = useApp();
@@ -19,6 +23,7 @@ export default function UploadPage() {
   const [rejected, setRejected] = useState<string | null>(null);
   const [over, setOver] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [showFiles, setShowFiles] = useState(false);
   const pick = useRef<HTMLInputElement>(null);
 
   const load = useCallback(async () => {
@@ -47,6 +52,10 @@ export default function UploadPage() {
     const ok = list.filter((f) => /\.pdf$/i.test(f.name));
     setRejected(bad.length ? `Only PDF files can be uploaded. Skipped: ${bad.map((f) => f.name).join(", ")}` : null);
     if (!ok.length) return;
+    if (ok.length > MAX_FILES) {
+      setRejected(`${ok.length} files chosen - at most ${MAX_FILES} files can be uploaded at once. Upload them in smaller groups.`);
+      return;
+    }
     const fd = new FormData();
     ok.forEach((f) => fd.append("files", f, f.name));
     if (batch && processing) fd.append("batch_id", batch.id);
@@ -69,43 +78,55 @@ export default function UploadPage() {
 
   const files = batch?.files || [];
   const done = batch?.done ?? 0;
+  const pctDone = files.length ? Math.round((done / files.length) * 100) : 0;
   return (<>
-    <div className="page-head"><div><h1>Upload Checks</h1></div></div>
-    <div className="step-card">
-      <h2><span className="step-no">1</span>Check files</h2>
-      <div className={`drop ${over ? "over" : ""}`} tabIndex={0} role="button" aria-label="Choose PDF files to upload"
+    <section className="card upl">
+      <div className={`drop2 ${over ? "over" : ""}`} tabIndex={0} role="button" aria-label="Choose PDF files to upload"
         onClick={() => pick.current?.click()}
         onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick.current?.click(); } }}
         onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
         onDrop={(e) => { e.preventDefault(); setOver(false); addFiles([...e.dataTransfer.files]); }}>
-        <strong>{uploading ? "Uploading…" : "Drag & drop the batch's check PDFs here, or click to browse"}</strong>
-        <span className="muted">PDF only · select one or many files (e.g. 15, 20 or 40 at once) · up to 25 MB each</span>
+        <span className="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 20h16" /></svg></span>
+        <span style={{ flex: 1 }}>
+          <strong>{uploading ? "Uploading…" : "Drop PDF files here or choose files"}</strong>
+          <span className="muted" style={{ display: "block" }}>Up to <b>{MAX_FILES} files</b> in one upload · <b>25 MB</b> per file · PDF only · processed one at a time in upload order</span>
+        </span>
+        <span className="btn primary" aria-hidden="true">Choose files</span>
       </div>
       <input ref={pick} type="file" accept=".pdf,application/pdf" multiple hidden
         onChange={(e) => { addFiles([...(e.target.files || [])]); e.target.value = ""; }} />
-      {rejected && <div className="rejected">{rejected}</div>}
-    </div>
-
-    {batch ? (
-      <div className="step-card" style={{ background: "var(--surface)" }}>
-        <h2><span className="step-no">2</span>Processing · batch <span className="mono" style={{ fontWeight: 500 }}>{batch.id}</span></h2>
-        <div className="batch-head">
-          <div className="muted num">{done} of {files.length} files processed{done < files.length ? " · one file at a time, in upload order" : ""}</div>
-          <div className="actions">
-            {!processing && <button className="btn sm" onClick={() => { try { sessionStorage.removeItem(KEY); } catch { /* */ } load(); }}>Clear</button>}
+      {batch ? (
+        <div className="cur">
+          <div style={{ fontWeight: 600 }}>Current batch <span className="mono">{batch.id}</span></div>
+          <div className="progress"><i style={{ width: `${pctDone}%` }} /></div>
+          <div className="muted num" style={{ fontSize: 13, display: "flex", justifyContent: "space-between", gap: 8 }}>
+            <span>{done} of {files.length} files processed</span>
+            <span style={{ display: "flex", gap: 10 }}>
+              <button className="link" onClick={() => setShowFiles((x) => !x)}>{showFiles ? "Hide files" : "Show files"}</button>
+              {!processing && <button className="link" onClick={() => { try { sessionStorage.removeItem(KEY); } catch { /* */ } setShowFiles(false); load(); }}>Clear</button>}
+            </span>
           </div>
         </div>
-        {stalled && <div className="lockbar" style={{ marginBottom: 12 }}>
-          Processing is not running on this server, so these files are waiting in the queue. They are processed when the
-          application runs on the GPU server (worker turned on).</div>}
-        <div className="progress"><i style={{ width: `${files.length ? Math.round((done / files.length) * 100) : 0}%` }} /></div>
+      ) : (
+        <div className="cur muted" style={{ fontSize: 13 }}>No batch in progress. Files you add while a batch is processing join that batch.</div>
+      )}
+      {rejected && <div className="rejected" style={{ flexBasis: "100%", marginTop: 0 }}>{rejected}</div>}
+      {stalled && <div className="lockbar" style={{ flexBasis: "100%" }}>
+        Processing is not running on this server, so these files are waiting in the queue. They are processed when the
+        application runs on the GPU server (worker turned on).</div>}
+    </section>
+
+    {batch && showFiles && (
+      <section className="card">
+        <Toolbar left={<h2>Processing · batch <span className="mono" style={{ fontWeight: 500 }}>{batch.id}</span></h2>}
+          right={<span className="muted num">{done} of {files.length} files processed{done < files.length ? " · one file at a time, in upload order" : ""}</span>} />
         <div className="table-wrap"><table className="data"><thead><tr>
           <th style={{ width: 48 }}>#</th><th>File</th><th className="r">Size</th><th className="r">Pages</th><th>Pipeline</th><th>Status</th>
         </tr></thead><tbody>
           {files.map((f, i) => <FileRowView key={f.id} f={f} i={i} />)}
         </tbody></table></div>
-      </div>
-    ) : null}
+      </section>
+    )}
 
     <BatchHistory admin={me?.role === "Administrator"} />
   </>);

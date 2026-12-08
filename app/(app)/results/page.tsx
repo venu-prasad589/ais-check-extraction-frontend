@@ -7,16 +7,25 @@
 // The filters live only in this page: leaving the Results tab clears them. The date range is kept for the session.
 // 02 Dec 2026: the check image column became a "View check" link; Batch Number is filtered from a filter icon in its
 // header (searchable list, one or more batches); Page has no filter.
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+// 07 Dec 2026 (Option A): no page title; the list (All / Auto-approved / Manually approved / Pending review) is chosen in
+// the Results tab's menu; the Check column is gone - the whole row opens the check; newest first, 50 rows per page.
+// Column order (07 Dec 2026): Batch Number, Processed At, File Name, then the rest; the file name is plain text.
+// 07 Dec 2026 (later): no "click any row" hint; for a manually approved check the check view has a "Why reviewed" list
+// next to Status.
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { api, download, errMsg } from "@/lib/api";
-import { fmtCheckDate, fmtD, fmtDT, rLabel, usd, short, todayRange, type Range } from "@/lib/format";
+import { fmtCheckDate, fmtD, fmtDT, pct, rLabel, usd, short, todayRange, type Range } from "@/lib/format";
 import type { ExtView, FieldKey } from "@/lib/types";
 import { DateRange } from "@/components/daterange";
 import { SmallModal } from "@/components/modal";
 import { useApp } from "@/components/providers";
 import { ReviewDialog } from "@/components/review";
+import { NewBar, Pager, SearchBox, Showing, Toolbar, useLive, usePager, useView } from "@/components/ui";
 
-type S = "all" | "auto" | "manual" | "pending";
+const STATUS_KEYS = ["all", "auto", "manual", "pending"] as const;
+type S = typeof STATUS_KEYS[number];
+const STATUS_LABEL: Record<S, string> = { all: "All", auto: "Auto-approved", manual: "Manually approved", pending: "Pending review" };
 interface Res { from: string; to: string; counts: Record<S | "error", number>; rows: ExtView[] }
 const PILL: Record<string, [string, string]> = {
   auto: ["p-auto", "Auto-approved"], manual: ["p-manual", "Manually approved"], pending: ["p-pending", "Pending review"],
@@ -59,7 +68,7 @@ function matches(e: ExtView, fl: Filters) {
 function describe(fl: Filters, status: S, q: string) {
   const parts: string[] = [];
   for (const k of KEYS) if (fl.lists[k].length) parts.push(`${LIST_LABEL[k]}: ${fl.lists[k].join(", ")}`);
-  if (status !== "all") parts.push(`Status button: ${PILL[status][1]}`);
+  if (status !== "all") parts.push(`List: ${PILL[status][1]}`);
   if (q.trim()) parts.push(`Search: “${q.trim()}”`);
   return parts;
 }
@@ -74,27 +83,32 @@ function savedRange(): Range {
 }
 
 export default function ResultsPage() {
+  const router = useRouter();
+  const f = useView(STATUS_KEYS);
   const [r, setRange] = useState<Range>(savedRange);
-  const [f, setF] = useState<S>("all");
   const [q, setQ] = useState("");
+  const [dq, setDq] = useState("");                     // the search sent to the API, 250 ms after typing stops
   const [fl, setFl] = useState<Filters>(NO_FILTERS);
-  const [data, setData] = useState<Res | null>(null);
   const [rev, setRev] = useState<number | null>(null);
   const [exp, setExp] = useState(false);
   const [img, setImg] = useState<ExtView | null>(null);
+  useEffect(() => { const t = setTimeout(() => setDq(q), q ? 250 : 0); return () => clearTimeout(t); }, [q]);
 
   const setR = (v: Range) => {
     setRange(v);
     try { sessionStorage.setItem(RANGE_KEY, JSON.stringify(v)); } catch { /* storage blocked */ }
   };
-  const load = useCallback(() => {
-    const p = new URLSearchParams({ from: r.from, to: r.to, status: f, q });
-    api<Res>(`/api/results?${p}`).then(setData).catch(() => {});
-  }, [r, f, q]);
-  useEffect(() => { const t = setTimeout(load, q ? 250 : 0); return () => clearTimeout(t); }, [load, q]);
+  // 07 Dec 2026: reloads every 10 seconds; new checks come in on top (newest first).
+  const top = useRef<() => boolean>(() => true);
+  const live = useLive<Res>(`/api/results?${new URLSearchParams({ from: r.from, to: r.to, status: f, q: dq })}`,
+    (d) => d.rows.map((e) => String(e.ext_id)), () => top.current());
+  const data = live.data;
 
-  const loaded = useMemo(() => data?.rows || [], [data]);
+  const loaded = useMemo(() => [...(data?.rows || [])].sort((a, b) =>
+    (Date.parse(b.processed_at) || 0) - (Date.parse(a.processed_at) || 0) || b.page - a.page || b.ext_id - a.ext_id), [data]);
   const rows = useMemo(() => loaded.filter((e) => matches(e, fl)), [loaded, fl]);
+  const pg = usePager(rows, `${r.from}|${r.to}|${f}|${dq}|${JSON.stringify(fl)}`);
+  top.current = pg.atTop;
   const options = useMemo(() => {
     const o = {} as Record<ListKey, string[]>;
     for (const k of KEYS) o[k] = [...new Set(loaded.map(LIST_VALUE[k]))].sort(SORT[k] || ((a, b) => a.localeCompare(b)));
@@ -104,59 +118,63 @@ export default function ResultsPage() {
   const anyFilter = colActive || f !== "all" || !!q.trim();
   const all = data?.counts.all ?? 0;
   const setList = (k: ListKey, v: string[]) => setFl((x) => ({ ...x, lists: { ...x.lists, [k]: v } }));
-  const clearAll = () => { setFl(NO_FILTERS); setF("all"); setQ(""); };
+  const clearAll = () => { setFl(NO_FILTERS); setQ(""); if (f !== "all") router.replace("/results?f=all", { scroll: false }); };
   const head = (label: string, k?: ListKey, cls?: string) => (
     <th className={cls}>{k ? <span className="th-filter">{label}
       <MultiFilter label={label} options={options[k]} value={fl.lists[k]} onChange={(v) => setList(k, v)} /></span> : label}</th>
   );
+  // 07 Dec 2026: the whole row opens the check (a pending check opens the review screen); no separate Check column.
+  const openRow = (e: ExtView) => (e.status === "pending" ? setRev(e.ext_id) : setImg(e));
 
   return (<>
-    <div className="page-head">
-      <div><h1>Results</h1>{!!data?.counts.pending && <p className="alert">{data.counts.pending} check(s) still pending review</p>}</div>
-      <div className="actions"><DateRange value={r} onChange={setR} />
-        <button className="btn primary" onClick={() => setExp(true)}>⤓ Export Excel{anyFilter ? " (filtered)" : ""}</button></div>
-    </div>
-    <div className="filters">
-      {([["all", "All"], ["auto", "Auto-approved"], ["manual", "Manually approved"], ["pending", "Pending review"]] as [S, string][]).map(([k, l]) => (
-        <button key={k} className="chip" aria-pressed={f === k} onClick={() => setF(k)}>{l}<b className="num">{data?.counts[k] ?? 0}</b></button>
-      ))}
-      <span className="spacer" />
-      {anyFilter && <button className="btn sm" onClick={clearAll}>✕ Clear filters</button>}
-      <input className="input" style={{ maxWidth: 280 }} placeholder="Search payor, check #, file or batch" aria-label="Search results" value={q} onChange={(e) => setQ(e.target.value)} />
-    </div>
-    <div className="table-wrap"><table className="data res"><thead><tr>
-      {head("Check")}{head("Batch Number", "batch")}{head("File Name", "file")}{head("Page", undefined, "r")}
-      {head("Payor Name", "payor")}{head("Pay To", "pay_to")}{head("Check Number", "check_no")}{head("Check Date", "check_date")}
-      {head("Check Amount", "amount", "r")}{head("Status", "status")}{head("Reviewed By", "by")}{head("Processed At", "processed")}
-    </tr></thead><tbody>
-      {rows.map((e) => {
-        const pend = e.status === "pending";
-        const lo = (k: FieldKey) => (pend && e.low_fields.includes(k) ? { background: "var(--warn-soft)" } : undefined);
-        const st = PILL[e.status] || ["", e.status_label];
-        return (
-          <tr key={e.ext_id} onClick={pend ? () => setRev(e.ext_id) : undefined} style={pend ? { cursor: "pointer" } : undefined} title={pend ? "Open review" : undefined}>
-            <td>
-              <a className="link nowrap" href={`/api/pages/${e.id}/image?crop=true`} aria-label={`View check, ${e.file} page ${e.page}`}
-                onClick={(ev) => { ev.preventDefault(); ev.stopPropagation(); setImg(e); }}>View check</a>
-            </td>
-            <td className="batch-id">{e.batch}</td>
-            <td className="mono" title={e.file}>{short(e.file)}</td><td className="r num">{e.page}</td>
-            <td style={lo("payor")}>{e.values.payor}</td>
-            <td style={lo("pay_to")}>{e.values.pay_to}</td>
-            <td className="num" style={lo("check_no")}>{e.values.check_no}</td>
-            <td className="num" style={lo("check_date")}>{fmtCheckDate(e.values.check_date)}</td>
-            <td className="r num" style={lo("amount")}>{usd(e.values.amount)}</td>
-            <td><span className={`pill ${st[0]}`}>{st[1]}</span></td>
-            <td className="muted">{e.reviewed_by || ""}</td><td className="num muted">{fmtDT(e.processed_at)}</td>
-          </tr>
-        );
-      })}
-      {data && !rows.length && <tr><td colSpan={12} className="empty">
-        {!all ? `No checks were processed on ${rLabel(r)}.` : "No checks match these filters."}</td></tr>}
-      {!data && <tr><td colSpan={12} className="empty">Loading…</td></tr>}
-    </tbody></table></div>
-    <div className="foot">{rows.length} of {all} check(s) shown · click View check to see the check · pending rows open the review screen when clicked</div>
-    {rev != null && <ReviewDialog start={{ type: "ext", id: rev }} onClose={() => { setRev(null); load(); }} />}
+    <section className="card">
+      <Toolbar
+        left={<><Showing label={STATUS_LABEL[f]} n={data ? (colActive ? rows.length : data.counts[f]) : null} />
+          {!!data?.counts.pending && <span className="alert">· {data.counts.pending} still pending review</span>}</>}
+        right={<>
+          {anyFilter && <button className="btn" onClick={clearAll}>✕ Clear filters</button>}
+          <SearchBox value={q} onChange={setQ} placeholder="Search payor, check #, file or batch" />
+          <DateRange value={r} onChange={setR} />
+          <button className="btn primary" onClick={() => setExp(true)}>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14" /></svg>
+            Export Excel{anyFilter ? " (filtered)" : ""}</button>
+        </>} />
+      <NewBar n={live.newCount} what="checks" onShow={() => { live.showNew(); pg.go(1); }} />
+      <div className="table-wrap scroll" ref={pg.wrap}><table className="data res"><thead><tr>
+        {head("Batch Number", "batch")}{head("Processed At ↓", "processed")}{head("File Name", "file")}{head("Page", undefined, "r")}
+        {head("Payor Name", "payor")}{head("Pay To", "pay_to")}{head("Check Number", "check_no")}{head("Check Date", "check_date")}
+        {head("Check Amount", "amount", "r")}{head("Status", "status")}{head("Reviewed By", "by")}<th />
+      </tr></thead><tbody>
+        {pg.rows.map((e) => {
+          const pend = e.status === "pending";
+          const lo = (k: FieldKey) => (pend && e.low_fields.includes(k) ? { background: "var(--warn-soft)" } : undefined);
+          const st = PILL[e.status] || ["", e.status_label];
+          return (
+            <tr key={e.ext_id} className={`go${live.fresh.has(String(e.ext_id)) ? " new" : ""}`} onClick={() => openRow(e)}
+              title={pend ? "Open the review screen" : "Open the check"} tabIndex={0}
+              onKeyDown={(ev) => { if (ev.key === "Enter") openRow(e); }}>
+              <td className="batch-id">{e.batch}</td>
+              <td className="num muted">{fmtDT(e.processed_at)}</td>
+              <td className="mono" title={e.file}>{short(e.file)}</td>
+              <td className="r num">{e.page}</td>
+              <td style={lo("payor")}>{e.values.payor}</td>
+              <td style={lo("pay_to")}>{e.values.pay_to}</td>
+              <td className="num" style={lo("check_no")}>{e.values.check_no}</td>
+              <td className="num" style={lo("check_date")}>{fmtCheckDate(e.values.check_date)}</td>
+              <td className="r num" style={{ fontWeight: 600, ...lo("amount") }}>{usd(e.values.amount)}</td>
+              <td><span className={`pill ${st[0]}`}>{st[1]}</span></td>
+              <td className="muted">{e.reviewed_by || ""}</td>
+              <td className="r go-arrow" aria-hidden="true">›</td>
+            </tr>
+          );
+        })}
+        {data && !rows.length && <tr><td colSpan={12} className="empty">
+          {!all ? `No checks were processed on ${rLabel(r)}.` : "No checks match these filters."}</td></tr>}
+        {!data && <tr><td colSpan={12} className="empty">Loading…</td></tr>}
+      </tbody></table></div>
+      <Pager pg={pg} />
+    </section>
+    {rev != null && <ReviewDialog start={{ type: "ext", id: rev }} onClose={() => { setRev(null); live.reload(); }} />}
     {img && <CheckModal e={img} onClose={() => setImg(null)} />}
     {exp && <ExportModal range={r} rows={rows} filtered={anyFilter} desc={describe(fl, f, q)}
       batch={fl.lists.batch.length === 1 ? fl.lists.batch[0] : null} onClose={() => setExp(false)} />}
@@ -223,10 +241,24 @@ function MultiFilter({ label, options, value, onChange }: {
   </>);
 }
 
-/** 01 Dec 2026: the check (MICR line blacked out by the API) above the extracted values, to compare them. */
+// 07 Dec 2026: field names and shown values for the "Why reviewed" list.
+const FIELD_NAME: Record<string, string> = { payor: "Payor Name", address: "Payor Address", pay_to: "Pay To",
+  check_no: "Check Number", check_date: "Check Date", amount: "Check Amount" };
+const shownValue = (k: string, v: string | null | undefined) =>
+  !v ? "(empty)" : k === "amount" ? usd(v) : k === "check_date" ? fmtCheckDate(v) : v;
+interface Detail extends ExtView { threshold?: number }
+
+/** 01 Dec 2026: the check (MICR line blacked out by the API) above the extracted values, to compare them.
+ *  07 Dec 2026: a manually approved check has a "Why reviewed" list next to Status: the fields that sent it to review
+ *  and what the reviewer changed. (Field outlines on the image were tried the same day and removed - the approximate
+ *  boxes often landed on the stub instead of the check.) */
 function CheckModal({ e, onClose }: { e: ExtView; onClose: () => void }) {
   const [full, setFull] = useState(false);
   const [bad, setBad] = useState(false);
+  const [why, setWhy] = useState(false);
+  const [d, setD] = useState<Detail | null>(null);
+  const manual = e.status === "manual";
+  useEffect(() => { if (manual) api<Detail>(`/api/extractions/${e.ext_id}`).then(setD).catch(() => {}); }, [e.ext_id, manual]);
   const v = e.values;
   return (
     <SmallModal title="Check image" sub={<>Batch <span className="mono">{e.batch}</span> · {e.file} · page {e.page}</>} width={1000} onClose={onClose}>
@@ -237,13 +269,61 @@ function CheckModal({ e, onClose }: { e: ExtView; onClose: () => void }) {
       <dl className="chk-vals">
         <dt>Payor Name</dt><dd>{v.payor}</dd><dt>Pay To</dt><dd>{v.pay_to}</dd>
         <dt>Check Number</dt><dd className="num">{v.check_no}</dd><dt>Check Date</dt><dd className="num">{fmtCheckDate(v.check_date)}</dd>
-        <dt>Check Amount</dt><dd className="num">{usd(v.amount)}</dd><dt>Status</dt><dd>{statusText(e)}</dd>
+        <dt>Check Amount</dt><dd className="num">{usd(v.amount)}</dd>
+        <dt>Status</dt><dd>{statusText(e)}
+          {manual && <button type="button" className="btn sm why-btn" aria-expanded={why} onClick={() => setWhy((x) => !x)}>
+            Why reviewed {why ? "▴" : "▾"}</button>}</dd>
       </dl>
+      {why && manual && <WhyReviewed d={d} />}
       <div className="actions" style={{ justifyContent: "space-between" }}>
         <button className="btn" onClick={() => { setBad(false); setFull((x) => !x); }}>{full ? "Show the check only" : "Show the whole page"}</button>
         <button className="btn" onClick={onClose}>Close</button>
       </div>
     </SmallModal>
+  );
+}
+
+/** 07 Dec 2026: why a manually approved check went to review - the fields below the extraction threshold (or empty),
+ *  the extraction notes of the other fields, and the reviewer's changes. Payor Address is optional and never a reason
+ *  for review, so it is not listed (neither its confidence nor its notes). */
+const REQUIRED: FieldKey[] = ["payor", "pay_to", "check_no", "check_date", "amount"];
+const ADDRESS_NOTE = /^\s*payor[_ ]?(address|zip)/i;
+function WhyReviewed({ d }: { d: Detail | null }) {
+  if (!d) return <div className="why-box faint">Loading…</div>;
+  const thr = d.threshold ?? 0.9;
+  const low = (d.low_fields || []).filter((k) => REQUIRED.includes(k));
+  // Each note once: Granite often writes the same note for several fields and in the general notes too.
+  const seen = new Set<string>();
+  const once = (text?: string) => (text || "").split("; ").map((t) => t.trim())
+    .filter((t) => t && !ADDRESS_NOTE.test(t) && !seen.has(t.toLowerCase()) && seen.add(t.toLowerCase())).join("; ");
+  const lowNote = Object.fromEntries(low.map((k) => [k, once(d.notes[k])]));
+  const noted = REQUIRED.filter((k) => !low.includes(k)).map((k) => [k, once(d.notes[k])] as const).filter(([, t]) => t);
+  const general = once(d.notes._general);
+  const changes = d.corrections || [];
+  return (
+    <div className="why-box">
+      <div className="why-title">Sent to review because</div>
+      <ul>
+        {low.map((k) => (
+          <li key={k}><strong>{FIELD_NAME[k]}</strong>{" - "}
+            {(d.original && k in d.original ? !d.original[k] : !d.conf[k]) ? "not read on the check" : `confidence ${pct(d.conf[k] ?? 0)} (below ${pct(thr)})`}
+            {lowNote[k] && <div className="faint">{lowNote[k]}</div>}</li>
+        ))}
+        {noted.map(([k, t]) => (
+          <li key={k}><strong>{FIELD_NAME[k]}</strong>{" - "}{t}</li>
+        ))}
+        {general && <li>{general}</li>}
+        {!low.length && !noted.length && !general && <li className="faint">No reason is recorded for this check (the threshold may have been higher when it was processed).</li>}
+      </ul>
+      <div className="why-title">Changed by the reviewer</div>
+      <ul>
+        {changes.map((c, i) => (
+          <li key={i}><strong>{FIELD_NAME[c.field] || c.label}</strong>{": "}{shownValue(c.field, c.from)} → {shownValue(c.field, c.to)}</li>
+        ))}
+        {!changes.length && <li className="faint">No changes - the reviewer confirmed the values as read.</li>}
+      </ul>
+      {d.reviewed_by && <div className="faint">Approved by {d.reviewed_by}{d.reviewed_at ? " · " + fmtDT(d.reviewed_at) : ""}</div>}
+    </div>
   );
 }
 
