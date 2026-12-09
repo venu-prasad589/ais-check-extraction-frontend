@@ -8,7 +8,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { api } from "@/lib/api";
-import type { BatchView } from "@/lib/types";
+import { showClass, type BatchView } from "@/lib/types";
 
 /* ---- toolbar ------------------------------------------------------------------------------------------- */
 export function Toolbar({ left, right }: { left: React.ReactNode; right?: React.ReactNode }) {
@@ -35,11 +35,12 @@ export function useView<K extends string>(keys: readonly K[], param = "f"): K {
   return keys.includes(v as K) ? (v as K) : keys[0];
 }
 
-/** Class of a page as a coloured label: Check (front) green, Back of check purple, Non-check grey. */
+/** Class of a page as a coloured label: Front Check green, Back Check purple, Non-Check sky blue (09 Dec 2026: was grey;
+ *  shown names from showClass). */
 export function ClassPill({ label }: { label: string | null }) {
   if (!label) return <span className="pill p-pending">Review</span>;
-  const c = label === "Check (front)" ? "p-front" : label === "Back of check" ? "p-back" : "p-non";
-  return <span className={`pill ${c}`}>{label}</span>;
+  const c = label === "Check (front)" ? "p-front" : label === "Back of check" ? "p-back" : label === "Non-check" ? "p-nonchk" : "p-non";
+  return <span className={`pill ${c}`}>{showClass(label)}</span>;
 }
 
 /* ---- paging -------------------------------------------------------------------------------------------- */

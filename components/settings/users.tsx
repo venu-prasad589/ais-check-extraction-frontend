@@ -2,6 +2,8 @@
 // Settings > Users (BR-14, BR-16): users and roles, temporary passwords, unlock, deactivate, recent activity.
 // 07 Dec 2026 (Option A): three cards - Users (full width), Role access and Recent activity side by side. Recent activity's
 // second column is "Related to": a tag says what it is (User, File, Batch, Check, Setting, Prompt, Export) - it was "User".
+// 09 Dec 2026: row buttons one width (act-btn), Reviewer/Administrator pills one width (role-pill), Recent activity
+// headers "Date & Time" and "Performed by"; filter buttons one small width with short labels (user-chip); Reviewer in teal (p-reviewer).
 import { useCallback, useEffect, useState } from "react";
 import { api, errMsg, post } from "@/lib/api";
 import { fmtDate, fmtDT, short } from "@/lib/format";
@@ -64,8 +66,8 @@ export function UsersSection() {
         <div style={{ display: "flex", alignItems: "center", gap: 16, flexWrap: "wrap" }}>
           <h2>Users</h2>
           <div className="chips">
-            {([["all", "All"], ["Reviewer", "Reviewers"], ["Administrator", "Administrators"], ["Locked", "Locked"], ["Deactivated", "Deactivated"]] as [F, string][]).map(([k, l]) => (
-              <button key={k} className="chip" aria-pressed={f === k} onClick={() => setF(k)}>{l}<b className="num">{c[k]}</b></button>
+            {([["all", "All"], ["Reviewer", "Reviewer"], ["Administrator", "Admin"], ["Locked", "Locked"], ["Deactivated", "Inactive"]] as [F, string][]).map(([k, l]) => (
+              <button key={k} className="chip user-chip" aria-pressed={f === k} onClick={() => setF(k)}>{l}<b className="num">{c[k]}</b></button>
             ))}
           </div>
           {c.Locked > 0 && <span style={{ color: "var(--warn)", fontWeight: 500 }}>{c.Locked} account(s) locked</span>}
@@ -80,15 +82,15 @@ export function UsersSection() {
             <td><span className="uname"><span className={`avatar ${u.role === "Reviewer" ? "rev" : ""}`} aria-hidden="true">{initials(u.name)}</span>
               <b style={{ fontWeight: 600 }}>{u.name}</b>{u.username === me?.username && <span className="faint"> (you)</span>}</span></td>
             <td className="mono muted">{u.username}</td>
-            <td><span className={`pill ${u.role === "Administrator" ? "p-manual" : "p-non"}`}>{u.role}</span></td>
+            <td><span className={`pill role-pill ${u.role === "Administrator" ? "p-manual" : "p-reviewer"}`}>{u.role}</span></td>
             <td><span className={`pill ${ST[u.status]}`}>{u.status}</span></td>
             <td className="num muted">{fmtDate(u.created_at)}</td>
             <td className="muted">{u.last_signin ? fmtDT(u.last_signin) : "Never"}</td>
             <td className="r" style={{ whiteSpace: "nowrap" }}>
-              <button className="btn sm" onClick={() => setEdit(u)}>Edit</button>{" "}
-              {u.status === "Locked" ? <button className="btn sm" onClick={() => act(u, "unlock")}>Unlock</button>
-                : u.status === "Deactivated" ? <button className="btn sm" onClick={() => act(u, "reactivate")}>Reactivate</button>
-                  : <button className="btn sm" onClick={() => act(u, "reset")}>Reset password</button>}
+              <button className="btn sm act-btn" onClick={() => setEdit(u)}>Edit</button>{" "}
+              {u.status === "Locked" ? <button className="btn sm act-btn" onClick={() => act(u, "unlock")}>Unlock</button>
+                : u.status === "Deactivated" ? <button className="btn sm act-btn" onClick={() => act(u, "reactivate")}>Reactivate</button>
+                  : <button className="btn sm act-btn" onClick={() => act(u, "reset")}>Reset password</button>}
             </td>
           </tr>
         ))}
@@ -99,16 +101,16 @@ export function UsersSection() {
     <div className="set-grid">
       <section className="card">
         <div className="card-head"><h2>Role access</h2></div>
-        <div className="table-wrap"><table className="data" style={{ minWidth: 0 }}><thead><tr><th>Role</th><th>Tabs visible</th></tr></thead><tbody>
-          <tr><td><span className="pill p-non">Reviewer</span></td><td style={{ whiteSpace: "normal" }}>{ROLE_TABS.Reviewer}</td></tr>
-          <tr><td style={{ verticalAlign: "top" }}><span className="pill p-manual">Administrator</span></td><td style={{ whiteSpace: "normal" }}>{ROLE_TABS.Administrator}</td></tr>
+        <div className="table-wrap"><table className="data" style={{ minWidth: 0 }}><thead><tr><th style={{ width: 150 }}>Role</th><th>Tabs visible</th></tr></thead><tbody>
+          <tr><td><span className="pill role-pill p-reviewer">Reviewer</span></td><td style={{ whiteSpace: "normal" }}>{ROLE_TABS.Reviewer}</td></tr>
+          <tr><td style={{ verticalAlign: "top" }}><span className="pill role-pill p-manual">Administrator</span></td><td style={{ whiteSpace: "normal" }}>{ROLE_TABS.Administrator}</td></tr>
         </tbody></table></div>
       </section>
       <section className="card">
         <div className="card-head"><h2>Recent activity</h2>
           <button className="link" onClick={() => setAllActs((x) => !x)}>{allActs ? "Show latest 12" : "See all"}</button></div>
         <div className="table-wrap scroll" style={{ maxHeight: allActs ? "70vh" : undefined }}><table className="data" style={{ minWidth: 0 }}><thead><tr>
-          <th>When</th><th>Related to</th><th>Event</th><th>By</th></tr></thead><tbody>
+          <th>Date &amp; Time</th><th>Related to</th><th>Event</th><th>Performed by</th></tr></thead><tbody>
           {acts.map((a, i) => {
             const r = related(a);
             return (

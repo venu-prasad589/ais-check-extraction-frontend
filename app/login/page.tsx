@@ -34,7 +34,7 @@ export default function LoginPage() {
         <form className="login-card" onSubmit={submit} noValidate>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img className="logo" src="/ais-logo.png" alt="AIS" />
-          <h1 style={{ fontSize: 22 }}>Check Extraction</h1>
+          <h1 style={{ fontSize: 22 }}>Check Processing</h1>
           <div className="muted">Morgan &amp; Morgan referral checks</div>
           <div className="field"><label htmlFor="u">Username</label>
             <input className="input" id="u" autoComplete="username" value={u} onChange={(e) => setU(e.target.value)} autoFocus /></div>

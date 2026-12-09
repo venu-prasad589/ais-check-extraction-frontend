@@ -1,8 +1,10 @@
 "use client";
 // Upload Checks (home): drag in one or many PDFs as a batch; each file shows Split > OCR > Classify > Extract.
 // Everyone sees the batch history below; Administrators also see files in Error with Retry (was the separate Batches tab).
-// 07 Dec 2026 (Option A): no page title; one upload card (drop box + current batch). At most MAX_FILES files in one
-// upload (checked here; the API has no count limit). The current batch's file list opens with Show files.
+// 07 Dec 2026 (Option A): no page title; one upload card (drop box + current batch). The current batch's file list
+// opens with Show files.
+// 09 Dec 2026: the file-count and MB limits come from System settings (/api/upload-limits, read again each time files
+// are chosen); the API checks the count again.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, errMsg } from "@/lib/api";
 import { mb, short } from "@/lib/format";
@@ -15,7 +17,7 @@ const KEY = "ais-current-batch";
 const ORDER = ["split", "ocr", "classify", "extract"] as const;
 const LBL = { split: "Split", ocr: "OCR", classify: "Classify", extract: "Extract" };
 const RUNNING = ["queued", "split", "ocr", "classify", "classified", "extract"];
-const MAX_FILES = 50;   // 07 Dec 2026: files in one upload
+const DEFAULT_LIMITS = { max_files: 500, max_upload_mb: 25 };   // used until the API answers
 
 export default function UploadPage() {
   const { me, toast, refreshCount } = useApp();
@@ -25,6 +27,12 @@ export default function UploadPage() {
   const [uploading, setUploading] = useState(false);
   const [showFiles, setShowFiles] = useState(false);
   const pick = useRef<HTMLInputElement>(null);
+  const [limits, setLimits] = useState(DEFAULT_LIMITS);
+  const loadLimits = useCallback(async () => {
+    try { const x = await api<typeof DEFAULT_LIMITS>("/api/upload-limits"); setLimits(x); return x; }
+    catch { return null; }
+  }, []);
+  useEffect(() => { loadLimits(); }, [loadLimits]);
 
   const load = useCallback(async () => {
     let id: string | null = null;
@@ -52,8 +60,9 @@ export default function UploadPage() {
     const ok = list.filter((f) => /\.pdf$/i.test(f.name));
     setRejected(bad.length ? `Only PDF files can be uploaded. Skipped: ${bad.map((f) => f.name).join(", ")}` : null);
     if (!ok.length) return;
-    if (ok.length > MAX_FILES) {
-      setRejected(`${ok.length} files chosen - at most ${MAX_FILES} files can be uploaded at once. Upload them in smaller groups.`);
+    const maxFiles = ((await loadLimits()) ?? limits).max_files;   // an admin may have changed it since the page opened
+    if (ok.length > maxFiles) {
+      setRejected(`${ok.length} files chosen - at most ${maxFiles} files can be uploaded at once. Upload them in smaller groups.`);
       return;
     }
     const fd = new FormData();
@@ -89,7 +98,7 @@ export default function UploadPage() {
         <span className="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 20h16" /></svg></span>
         <span style={{ flex: 1 }}>
           <strong>{uploading ? "Uploading…" : "Drop PDF files here or choose files"}</strong>
-          <span className="muted" style={{ display: "block" }}>Up to <b>{MAX_FILES} files</b> in one upload · <b>25 MB</b> per file · PDF only · processed one at a time in upload order</span>
+          <span className="muted" style={{ display: "block" }}>Up to <b>{limits.max_files} files</b> in one upload · <b>{limits.max_upload_mb} MB</b> per file · PDF only · processed one at a time in upload order</span>
         </span>
         <span className="btn primary" aria-hidden="true">Choose files</span>
       </div>

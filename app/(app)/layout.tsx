@@ -31,6 +31,7 @@ const TABS: TabDef[] = [
   { href: "/results", label: "Results", roles: ["Reviewer", "Administrator"], param: "f",
     menu: list("/results", [["All", "all"], ["Auto-approved", "auto"], ["Manually approved", "manual"], ["Pending review", "pending"]]) },
   { href: "/dashboard", label: "Dashboard", roles: ["Reviewer", "Administrator"] },
+  { href: "/status", label: "System Status", roles: ["Administrator"] },   // 09 Dec 2026: GPU / Granite / worker status
   { href: "/settings", label: "Settings", roles: ["Administrator"], param: "tab",   // System Admin + Developer Portal
     menu: [{ label: "Users", value: "users", href: "/settings?tab=users" }, { label: "System settings", value: "system", href: "/settings?tab=system" },
       { label: "Developer Portal", value: "developer", href: "/settings?tab=developer" }] },
@@ -69,7 +70,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         <div className="brand">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img className="logo" src="/ais-logo.png" alt="AIS" />
-          <div className="brand-name">AIS IDP<span>Check Extraction</span></div>
+          <div className="brand-name">AIS IDP<span>Check Processing</span></div>
         </div>
         <Suspense fallback={<nav className="tabs" />}><Tabs role={me.role} active={tab?.href} /></Suspense>
         <div className="me">

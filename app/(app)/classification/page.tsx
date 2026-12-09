@@ -1,5 +1,6 @@
 "use client";
 // 07 Dec 2026: the class is a coloured label - Check (front) green, Back of check purple, Non-check grey.
+// 09 Dec 2026: shown as Front Check / Back Check / Non-Check, Non-Check in sky blue (ClassPill).
 import { fmtDT, pct, short } from "@/lib/format";
 import type { ClsView } from "@/lib/types";
 import { QueueView } from "@/components/queue";

@@ -45,3 +45,7 @@ export const FIELDS: [FieldKey, string][] = [
 /** 24 Nov 2026: Payor Address is optional (empty = NULL); every other field is required. Same list as the API. */
 export const OPTIONAL_FIELDS: FieldKey[] = ["address"];
 export const CLASSES =["Check (front)", "Non-check", "Back of check"] as const;
+/** 09 Dec 2026: names shown on screen for the classes. The API keeps its own names ("Check (front)" ...), so only the
+ *  text a person reads changes. */
+const CLASS_SHOW: Record<string, string> = { "Check (front)": "Front Check", "Back of check": "Back Check", "Non-check": "Non-Check" };
+export const showClass = (label: string) => CLASS_SHOW[label] ?? label;

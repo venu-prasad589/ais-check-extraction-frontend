@@ -63,13 +63,13 @@ function BatchFiles({ id }: { id: string }) {
   const files = (b.files || []) as FileX[];
   const shown = all ? files : files.slice(0, SHOW_FIRST);
   return (<>
-    <table className="inner"><thead><tr><th>File</th><th style={{ textAlign: "right" }}>Pages</th><th>Result</th><th>Why</th></tr></thead><tbody>
+    <table className="inner"><thead><tr><th>File</th><th>Pages</th><th>Result</th><th>Why</th></tr></thead><tbody>
       {shown.map((f) => {
         const r = fileResult(f);
         return (
           <tr key={f.id}>
             <td className="mono" title={f.name}>{short(f.name)}</td>
-            <td className="num" style={{ textAlign: "right" }}>{f.pages ?? "—"}</td>
+            <td className="num">{f.pages ?? "—"}</td>
             <td><span className={`pill ${r.pill}`}>{r.text}</span></td>
             <td className="muted">{r.why}</td>
           </tr>

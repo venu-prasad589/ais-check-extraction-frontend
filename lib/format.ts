@@ -14,15 +14,16 @@ export const usd = (v: string | number | null | undefined) =>
 // (scope, "Processed At"). Times and "today" are shown in that zone for every user, wherever they are.
 export const TZ = process.env.NEXT_PUBLIC_APP_TIMEZONE || "America/Chicago";
 
-/** "11/16/2026 9:05 AM" in the business time zone. */
+// 09 Dec 2026: every date on screen is MM/dd/yyyy (two-digit month and day), e.g. "12/09/2026".
+/** "12/09/2026 9:05 AM" in the business time zone. */
 export const fmtDT = (iso: string | null | undefined) => {
   if (!iso) return "";
-  return new Date(iso).toLocaleString("en-US", { timeZone: TZ, month: "numeric", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" }).replace(",", "");
+  return new Date(iso).toLocaleString("en-US", { timeZone: TZ, month: "2-digit", day: "2-digit", year: "numeric", hour: "numeric", minute: "2-digit" }).replace(",", "");
 };
 
-/** "11/16/2026" (date only) in the business time zone. */
+/** "12/09/2026" (date only) in the business time zone. */
 export const fmtDate = (iso: string | null | undefined) =>
-  iso ? new Date(iso).toLocaleDateString("en-US", { timeZone: TZ, month: "numeric", day: "numeric", year: "numeric" }) : "";
+  iso ? new Date(iso).toLocaleDateString("en-US", { timeZone: TZ, month: "2-digit", day: "2-digit", year: "numeric" }) : "";
 
 /** Today's date in the business time zone, YYYY-MM-DD. */
 export const todayKey = () => new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
@@ -30,9 +31,10 @@ export const todayKey = () => new Intl.DateTimeFormat("en-CA", { timeZone: TZ, y
 export const dayKey = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
+/** "2026-12-09" -> "12/09/2026" */
 export const fmtD = (k: string) => {
   const [y, m, d] = k.split("-");
-  return `${+m}/${+d}/${y}`;
+  return `${m}/${d}/${y}`;
 };
 
 /** Check date as printed in Results: "2026-10-06" -> "10/06/2026" (MM/DD/YYYY). Plain text conversion - no time
@@ -42,11 +44,8 @@ export const fmtCheckDate = (v: string | null | undefined) => {
   return m ? `${m[2]}/${m[3]}/${m[1]}` : v ?? "";
 };
 
-const MON3 =["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-export const fmtNice = (k: string) => {
-  const [y, m, d] = k.split("-").map(Number);
-  return `${MON3[m - 1]} ${d}, ${y}`;
-};
+/** The date box's From / To: MM/dd/yyyy like everywhere else (was "Dec 9, 2026" until 09 Dec 2026). */
+export const fmtNice = fmtD;
 
 export interface Range { from: string; to: string }
 export const todayRange = (): Range => ({ from: todayKey(), to: todayKey() });

@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError, errMsg, post } from "@/lib/api";
 import { amountWords, fmtDT, pct } from "@/lib/format";
-import { CLASSES, FIELDS, OPTIONAL_FIELDS, type ClsView, type ExtView, type FieldKey, type FileRow, type Lock, type ReviewItem } from "@/lib/types";
+import { CLASSES, showClass, FIELDS, OPTIONAL_FIELDS, type ClsView, type ExtView, type FieldKey, type FileRow, type Lock, type ReviewItem } from "@/lib/types";
 import { useApp } from "./providers";
 import { SmallModal, SplitModal } from "./modal";
 import { PageViewer } from "./viewer";
@@ -110,7 +110,7 @@ function ClassifyDialog({ id, onHeld, next, close }: DialogProps) {
           return (
             <button key={c} className="choice" disabled={!canDecide || busy} onClick={() => choose(c)}
               style={chosen ? { borderColor: "var(--accent)", background: "var(--accent-soft)" } : undefined}>
-              <span><strong>{c}</strong>
+              <span><strong>{showClass(c)}</strong>
                 {pending && c === p.guess && <span className="best">Model&apos;s best guess</span>}
                 {chosen && <span className="best">{p.status === "manual" ? `Chosen by ${p.by}` : "Auto-approved"}</span>}
               </span>

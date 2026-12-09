@@ -282,18 +282,18 @@ table.data td.mono{white-space:nowrap}
 /* ==== 07 Dec 2026: Option A look (approved mockup) - navy top bar with tab menus, no page titles, the toolbar
    inside each table card, one light-navy table-header colour on every tab, coloured classes, paging. ==== */
 :root{
-  --nav:#14305f; --nav-soft:#dfe6f5; --nav-faint:#c9d4ee; --page:#f4f6fa; --th-bg:#e6ecf7; --th-fg:#14305f;
+  --nav:#14305f; --nav-soft:#dfe6f5; --nav-faint:#c9d4ee; --page:#f4f6fa; --th-bg:#dce5f6; --th-fg:#14305f; --th-line:#b8c7e6; --bar:#2f5aa8;
   --row-hover:#f2f6fd; --new-row:#dff3e6; --drop:#f6f8fd;
   --front:#146c3b; --front-soft:#e3f5ea; --front-line:#b5e0c5; --back:#5b3e9e; --back-soft:#f1ebfb; --back-line:#d9cbf3;
   --non:#475467; --non-soft:#f2f4f7; --non-line:#e1e5eb;
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
-  --nav:#0f2240; --nav-soft:#c9d4ee; --nav-faint:#9fb0d3; --page:#11151c; --th-bg:#1c2a45; --th-fg:#c9d4ee;
+  --nav:#0f2240; --nav-soft:#c9d4ee; --nav-faint:#9fb0d3; --page:#11151c; --th-bg:#1c2a45; --th-fg:#c9d4ee; --th-line:#33466e; --bar:#5b8ae0;
   --row-hover:#1c222d; --new-row:#18301f; --drop:#171c25;
   --front:#6dc48f; --front-soft:#18301f; --front-line:#28503a; --back:#c3a8f0; --back-soft:#2a2140; --back-line:#4a3a70;
   --non:#a2acbc; --non-soft:#1c222d; --non-line:#2a3240}}
 :root[data-theme="dark"]{
-  --nav:#0f2240; --nav-soft:#c9d4ee; --nav-faint:#9fb0d3; --page:#11151c; --th-bg:#1c2a45; --th-fg:#c9d4ee;
+  --nav:#0f2240; --nav-soft:#c9d4ee; --nav-faint:#9fb0d3; --page:#11151c; --th-bg:#1c2a45; --th-fg:#c9d4ee; --th-line:#33466e; --bar:#5b8ae0;
   --row-hover:#1c222d; --new-row:#18301f; --drop:#171c25;
   --front:#6dc48f; --front-soft:#18301f; --front-line:#28503a; --back:#c3a8f0; --back-soft:#2a2140; --back-line:#4a3a70;
   --non:#a2acbc; --non-soft:#1c222d; --non-line:#2a3240}
@@ -363,8 +363,8 @@ main>*{margin-top:0;margin-bottom:0}
 .tbar .dr-half b{color:var(--fg)}
 .tbar .dr-sep{margin:7px 0}
 
-/* tables: the same light-navy header row on every tab; it stays in view while the table scrolls */
-table.data th{background:var(--th-bg);color:var(--th-fg);font-weight:700;border-bottom:0;padding:11px 16px;position:sticky;top:0;z-index:2}
+/* tables: the same soft brand-blue header row on every tab (09 Dec 2026), with a blue line under it; it stays in view while the table scrolls */
+table.data th{background:var(--th-bg);color:var(--th-fg);font-weight:700;border-bottom:0;box-shadow:inset 0 -1px 0 var(--th-line);padding:11px 16px;position:sticky;top:0;z-index:2}
 table.data td{padding:11px 16px}
 table.data tbody tr:hover td{background:var(--row-hover)}
 table.data tr.go{cursor:pointer}
@@ -470,3 +470,103 @@ table.data.res th,table.data.res td{padding-left:12px;padding-right:12px}
 .why-box{font-size:13px;background:var(--sunk);border:1px solid var(--line);border-radius:8px;padding:10px 14px;line-height:1.55}
 .why-box ul{margin:2px 0 8px;padding-left:18px}
 .why-title{font-weight:600;color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.03em}
+
+/* 09 Dec 2026: Dashboard - PDFs uploaded per day (bars from the baseline, 4px rounded tops, 2px gaps, recessive grid) */
+.chart-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;margin-bottom:14px}
+.chart-head .muted{font-size:13px}
+.vchart{position:relative;display:grid;grid-template-columns:40px minmax(0,1fr);grid-template-rows:200px auto;column-gap:8px;padding-top:20px}
+.vc-y{position:relative;font-size:12px;color:var(--faint)}
+.vc-y span{position:absolute;right:0;transform:translateY(-50%);font-variant-numeric:tabular-nums}
+.vc-plot{position:relative;display:flex;align-items:flex-end;gap:2px;border-bottom:1px solid var(--line)}
+.vc-grid i{position:absolute;left:0;right:0;border-top:1px dashed var(--line-soft)}
+.vc-col{position:relative;flex:1;min-width:0;height:100%;display:flex;align-items:flex-end;justify-content:center;border:0;background:none;padding:0;border-radius:4px 4px 0 0;cursor:default}
+.vc-col[data-on="true"]{background:var(--row-hover)}
+.vc-col:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.vc-bar{position:relative;width:min(100%,44px);background:var(--bar);border-radius:4px 4px 0 0}
+.vc-col[data-on="true"] .vc-bar{filter:brightness(1.12)}
+.vc-val{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);margin-bottom:3px;font-size:12px;font-weight:600;color:var(--fg);white-space:nowrap}
+.vc-tip{position:absolute;top:4px;z-index:3;pointer-events:none;display:flex;flex-direction:column;gap:2px;min-width:150px;padding:9px 12px;border-radius:8px;background:var(--surface);border:1px solid var(--line);box-shadow:var(--shadow);font-size:12.5px;color:var(--muted)}
+.vc-tip b{color:var(--fg)}
+.vc-tip span{display:flex;justify-content:space-between;gap:16px}
+.vc-x{grid-column:2;display:flex;gap:2px;padding-top:6px}
+.vc-x span{flex:1;min-width:0;text-align:center;font-size:12px;color:var(--muted);white-space:nowrap;overflow:visible}
+.vc-empty{position:absolute;left:48px;right:0;top:110px;text-align:center;font-size:13px}
+
+/* 09 Dec 2026: Dashboard - six tiles of one size in one row; Settings - buttons and role pills of one width */
+.tiles6{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:16px}
+.tiles6 .stat{height:100%;box-sizing:border-box}
+@media (max-width:1400px){.tiles6{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:760px){.tiles6{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.act-btn{min-width:124px}
+.role-pill{min-width:116px;text-align:center;box-sizing:border-box}
+
+/* 09 Dec 2026: Reviewer role in teal everywhere (pill + avatar), so it stands apart from Administrator (indigo) and
+   from the green Active / amber Locked status pills; Users filter buttons of one width */
+:root{--rev:#0b6a80;--rev-soft:#e1f4f8;--rev-line:#b3e1ec}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--rev:#6fd0e3;--rev-soft:#12303a;--rev-line:#1f5563}}
+:root[data-theme="dark"]{--rev:#6fd0e3;--rev-soft:#12303a;--rev-line:#1f5563}
+.p-reviewer{background:var(--rev-soft);color:var(--rev);border-color:var(--rev-line)}
+.uname .avatar.rev{background:var(--rev-soft);color:var(--rev)}
+.chips .chip.user-chip{min-width:104px;justify-content:center}
+
+/* 09 Dec 2026: Non-Check class label in sky blue (p-non stays the neutral grey used elsewhere) */
+:root{--nonchk:#0369a1;--nonchk-soft:#e0f2fe;--nonchk-line:#bae0fd}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--nonchk:#7cc4f0;--nonchk-soft:#11283a;--nonchk-line:#1e4a66}}
+:root[data-theme="dark"]{--nonchk:#7cc4f0;--nonchk-soft:#11283a;--nonchk-line:#1e4a66}
+.p-nonchk{background:var(--nonchk-soft);color:var(--nonchk);border-color:var(--nonchk-line)}
+
+/* 09 Dec 2026: Dashboard tile icons - Files processed teal, Checks found violet (Pages processed stays blue) */
+:root{--teal:#0f766e;--teal-soft:#e0f5f2;--violet:#6d28d9;--violet-soft:#f1eafe}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--teal:#5ed4c4;--teal-soft:#123230;--violet:#c4a7f7;--violet-soft:#2a2140}}
+:root[data-theme="dark"]{--teal:#5ed4c4;--teal-soft:#123230;--violet:#c4a7f7;--violet-soft:#2a2140}
+.ic.teal{background:var(--teal-soft);color:var(--teal)} .ic.violet{background:var(--violet-soft);color:var(--violet)}
+
+/* 09 Dec 2026: PDFs uploaded per day - table view, every column centred */
+table.data.vc-table th,table.data.vc-table td{text-align:center}
+
+/* 09 Dec 2026: every table, every tab - headers and values centred in their column (same as PDFs uploaded per day) */
+table.data th,table.data td,table.data .r,table.inner th,table.inner td{text-align:center}
+table.data td.sub{text-align:left}
+table.data .uname,table.data .stages{justify-content:center}
+table.data .file-link{text-align:center}
+
+/* 09 Dec 2026: System Status tab (Administrators) */
+.ss{display:flex;flex-direction:column;gap:16px}
+.ss-banner{display:flex;align-items:center;gap:14px;padding:14px 18px;border-left:5px solid var(--muted)}
+.ss-banner.ss-online{border-left-color:var(--ok)} .ss-banner.ss-warn{border-left-color:var(--warn)} .ss-banner.ss-offline{border-left-color:var(--bad)}
+.ss-dot{width:14px;height:14px;border-radius:50%;background:var(--muted);flex:none}
+.ss-online .ss-dot{background:var(--ok);box-shadow:0 0 0 4px var(--ok-soft)}
+.ss-warn .ss-dot{background:var(--warn);box-shadow:0 0 0 4px var(--warn-soft)}
+.ss-offline .ss-dot{background:var(--bad);box-shadow:0 0 0 4px var(--bad-soft)}
+.ss-head{display:flex;flex-direction:column;flex:1;min-width:0}
+.ss-head strong{font-size:16px}
+.ss-head small{color:var(--muted);font-size:12.5px}
+.ss-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+@media (max-width:1300px){.ss-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:700px){.ss-grid{grid-template-columns:1fr}}
+.ss-card{padding:14px 16px;border-top:4px solid var(--line);display:flex;flex-direction:column;gap:8px}
+.ss-card.ss-online{border-top-color:var(--ok)} .ss-card.ss-warn{border-top-color:var(--warn)} .ss-card.ss-offline{border-top-color:var(--bad)}
+.ss-card-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.ss-card-head h2{font-size:15px}
+.st-pill{min-width:96px;text-align:center;box-sizing:border-box}
+.ss-sum{margin:0;font-weight:600;font-size:13.5px}
+.ss-kv{margin:0;display:flex;flex-direction:column;gap:3px;font-size:13px}
+.ss-kv div{display:flex;justify-content:space-between;gap:10px}
+.ss-kv dt{color:var(--muted)}
+.ss-kv dd{margin:0;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.ss-note{margin:0;font-size:12px;color:var(--muted)}
+.ss-q{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:0}
+@media (max-width:1300px){.ss-q{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.ss-q>div{padding:14px 16px;text-align:center;border-right:1px solid var(--line-soft)}
+.ss-q>div:last-child{border-right:0}
+.ss-q .lb{color:var(--muted);font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.3px}
+.ss-q .v{font-size:24px;font-weight:700;line-height:1.3}
+.ss-q .sub{color:var(--faint);font-size:12px}
+.ss-q .bad .v{color:var(--bad)}
+table.data td.ss-reason{white-space:normal;max-width:520px;font-size:13px}
+
+/* 09 Dec 2026: Users - name cell: avatars in one straight line (a fixed-width block, centred in the column, left-aligned inside) */
+table.data .uname{display:inline-flex;justify-content:flex-start;width:220px;max-width:100%;text-align:left;vertical-align:middle}
+
+/* 09 Dec 2026: Dashboard - per day and per batch charts side by side; their table view scrolls inside the card */
+.vc-scroll{max-height:260px;overflow:auto}
